@@ -8,7 +8,7 @@ import { mealsApi } from '../../services/api';
 import { useMeals } from '../../context/MealContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
 import MealSection from '../../components/MealSection';
 import AnimatedPressable from '../../components/AnimatedPressable';
@@ -31,6 +31,14 @@ export default function ProgressScreen() {
   const styles = useMemo(() => getStyles(colors), [colors]);
   const [activeTab, setActiveTab] = useState<'diary' | 'charts'>('diary');
   const { streakInfo, isLoading: streakLoading } = useStreak(totals.calories, targets, totals);
+
+  const { view } = useLocalSearchParams<{ view?: string }>();
+  useEffect(() => {
+    if (view === 'charts') {
+      setActiveTab('charts');
+      router.setParams({ view: undefined });
+    }
+  }, [view]);
 
   const [timeframe, setTimeframe] = useState<Timeframe>(7);
   const [loading, setLoading] = useState(true);
@@ -288,11 +296,7 @@ export default function ProgressScreen() {
                 priority="low"
               />
               <Text style={styles.emptyTitle}>
-                {new Date().getHours() < 12
-                  ? t('dash.goodMorning')
-                  : new Date().getHours() < 18
-                    ? t('dash.goodAfternoon')
-                    : t('dash.goodEvening')}
+                {t('progress.firstMeal')}
               </Text>
               <Text style={styles.emptySubText}>{t('dash.emptyMeals')}</Text>
               <AnimatedPressable
@@ -346,109 +350,121 @@ export default function ProgressScreen() {
           styles={styles}
         />
 
-        {/* KPI Grid */}
-        <View style={styles.kpiGrid}>
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Ionicons name="flame-outline" size={18} color={colors.calories} />
-              <Text style={styles.kpiLabel}>Avg Calories</Text>
-            </View>
-            <Text style={styles.kpiValue}>{statsSummary.avgCalories}</Text>
-            <Text style={styles.kpiSub}>kcal / day</Text>
-          </View>
+        {historyData.some(day => day.calories || day.protein || day.carbs || day.fat) ? (
+          <>
+            {/* KPI Grid */}
+            <View style={styles.kpiGrid}>
+              <View style={styles.kpiCard}>
+                <View style={styles.kpiHeader}>
+                  <Ionicons name="flame-outline" size={18} color={colors.calories} />
+                  <Text style={styles.kpiLabel}>Avg Calories</Text>
+                </View>
+                <Text style={styles.kpiValue}>{statsSummary.avgCalories}</Text>
+                <Text style={styles.kpiSub}>kcal / day</Text>
+              </View>
 
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Ionicons name="checkmark-circle-outline" size={18} color={colors.success || '#10b981'} />
-              <Text style={styles.kpiLabel}>Goal Adherence</Text>
-            </View>
-            <Text style={styles.kpiValue}>{statsSummary.adherenceRate}%</Text>
-            <Text style={styles.kpiSub}>Target: {targetCalories} kcal</Text>
-          </View>
+              <View style={styles.kpiCard}>
+                <View style={styles.kpiHeader}>
+                  <Ionicons name="checkmark-circle-outline" size={18} color={colors.success || '#10b981'} />
+                  <Text style={styles.kpiLabel}>Goal Adherence</Text>
+                </View>
+                <Text style={styles.kpiValue}>{statsSummary.adherenceRate}%</Text>
+                <Text style={styles.kpiSub}>Target: {targetCalories} kcal</Text>
+              </View>
 
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Ionicons name="trending-up-outline" size={18} color={colors.warning || '#f59e0b'} />
-              <Text style={styles.kpiLabel}>Peak Intake</Text>
-            </View>
-            <Text style={styles.kpiValue}>{statsSummary.peakCalories}</Text>
-            <Text style={styles.kpiSub}>highest day kcal</Text>
-          </View>
+              <View style={styles.kpiCard}>
+                <View style={styles.kpiHeader}>
+                  <Ionicons name="trending-up-outline" size={18} color={colors.warning || '#f59e0b'} />
+                  <Text style={styles.kpiLabel}>Peak Intake</Text>
+                </View>
+                <Text style={styles.kpiValue}>{statsSummary.peakCalories}</Text>
+                <Text style={styles.kpiSub}>highest day kcal</Text>
+              </View>
 
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Ionicons name="pie-chart-outline" size={18} color={colors.protein} />
-              <Text style={styles.kpiLabel}>Macro Split</Text>
+              <View style={styles.kpiCard}>
+                <View style={styles.kpiHeader}>
+                  <Ionicons name="pie-chart-outline" size={18} color={colors.protein} />
+                  <Text style={styles.kpiLabel}>Macro Split</Text>
+                </View>
+                <Text style={styles.kpiValue}>{statsSummary.proteinPct}% P</Text>
+                <Text style={styles.kpiSub}>{statsSummary.carbsPct}% C · {statsSummary.fatPct}% F</Text>
+              </View>
             </View>
-            <Text style={styles.kpiValue}>{statsSummary.proteinPct}% P</Text>
-            <Text style={styles.kpiSub}>{statsSummary.carbsPct}% C · {statsSummary.fatPct}% F</Text>
-          </View>
-        </View>
 
-        {/* Calorie Trend Chart */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View>
-              <Text style={styles.cardTitle}>Calorie Intake Trend</Text>
-              <Text style={styles.cardSubtitle}>Past {timeframe} days daily calories</Text>
+            {/* Calorie Trend Chart */}
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <View>
+                  <Text style={styles.cardTitle}>Calorie Intake Trend</Text>
+                  <Text style={styles.cardSubtitle}>Past {timeframe} days daily calories</Text>
+                </View>
+                <View style={styles.targetBadge}>
+                  <Text style={styles.targetBadgeText}>Target {targetCalories} kcal</Text>
+                </View>
+              </View>
+              <LineChart
+                data={calorieData}
+                width={screenWidth - 48}
+                height={220}
+                chartConfig={chartConfig}
+                bezier
+                style={styles.chart}
+                withInnerLines={false}
+                withOuterLines={false}
+              />
             </View>
-            <View style={styles.targetBadge}>
-              <Text style={styles.targetBadgeText}>Target {targetCalories} kcal</Text>
-            </View>
-          </View>
-          <LineChart
-            data={calorieData}
-            width={screenWidth - 48}
-            height={220}
-            chartConfig={chartConfig}
-            bezier
-            style={styles.chart}
-            withInnerLines={false}
-            withOuterLines={false}
-          />
-        </View>
 
-        {/* Average Macro Breakdown Chart */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View>
-              <Text style={styles.cardTitle}>Average Macro Distribution</Text>
-              <Text style={styles.cardSubtitle}>Daily average grams for past {timeframe} days</Text>
-            </View>
-          </View>
+            {/* Average Macro Breakdown Chart */}
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <View>
+                  <Text style={styles.cardTitle}>Average Macro Distribution</Text>
+                  <Text style={styles.cardSubtitle}>Daily average grams for past {timeframe} days</Text>
+                </View>
+              </View>
 
-          <BarChart
-            data={macroData}
-            width={screenWidth - 48}
-            height={220}
-            yAxisLabel=""
-            yAxisSuffix="g"
-            chartConfig={chartConfig}
-            style={styles.chart}
-            withInnerLines={false}
-            withCustomBarColorFromData
-            flatColor
-          />
+              <BarChart
+                data={macroData}
+                width={screenWidth - 48}
+                height={220}
+                yAxisLabel=""
+                yAxisSuffix="g"
+                chartConfig={chartConfig}
+                style={styles.chart}
+                withInnerLines={false}
+                withCustomBarColorFromData
+                flatColor
+              />
 
-          {/* Macro Breakdown Pills */}
-          <View style={styles.macroPillsRow}>
-            <View style={[styles.macroPill, { borderColor: `${colors.protein}40` }]}>
-              <View style={[styles.dot, { backgroundColor: colors.protein }]} />
-              <Text style={styles.macroPillLabel}>Protein:</Text>
-              <Text style={styles.macroPillVal}>{statsSummary.avgProtein}g ({statsSummary.proteinPct}%)</Text>
+              {/* Macro Breakdown Pills */}
+              <View style={styles.macroPillsRow}>
+                <View style={[styles.macroPill, { borderColor: `${colors.protein}40` }]}>
+                  <View style={[styles.dot, { backgroundColor: colors.protein }]} />
+                  <Text style={styles.macroPillLabel}>Protein:</Text>
+                  <Text style={styles.macroPillVal}>{statsSummary.avgProtein}g ({statsSummary.proteinPct}%)</Text>
+                </View>
+                <View style={[styles.macroPill, { borderColor: `${colors.carbs}40` }]}>
+                  <View style={[styles.dot, { backgroundColor: colors.carbs }]} />
+                  <Text style={styles.macroPillLabel}>Carbs:</Text>
+                  <Text style={styles.macroPillVal}>{statsSummary.avgCarbs}g ({statsSummary.carbsPct}%)</Text>
+                </View>
+                <View style={[styles.macroPill, { borderColor: `${colors.fat}40` }]}>
+                  <View style={[styles.dot, { backgroundColor: colors.fat }]} />
+                  <Text style={styles.macroPillLabel}>Fat:</Text>
+                  <Text style={styles.macroPillVal}>{statsSummary.avgFat}g ({statsSummary.fatPct}%)</Text>
+                </View>
+              </View>
             </View>
-            <View style={[styles.macroPill, { borderColor: `${colors.carbs}40` }]}>
-              <View style={[styles.dot, { backgroundColor: colors.carbs }]} />
-              <Text style={styles.macroPillLabel}>Carbs:</Text>
-              <Text style={styles.macroPillVal}>{statsSummary.avgCarbs}g ({statsSummary.carbsPct}%)</Text>
-            </View>
-            <View style={[styles.macroPill, { borderColor: `${colors.fat}40` }]}>
-              <View style={[styles.dot, { backgroundColor: colors.fat }]} />
-              <Text style={styles.macroPillLabel}>Fat:</Text>
-              <Text style={styles.macroPillVal}>{statsSummary.avgFat}g ({statsSummary.fatPct}%)</Text>
-            </View>
+          </>
+        ) : !loading && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{t('progress.trendsTitle')}</Text>
+            <Text style={styles.cardSubtitle}>{t('progress.trendsEmpty')}</Text>
+            <AnimatedPressable style={styles.emptyCta} onPress={() => router.push('/(tabs)/log')}>
+              <Text style={styles.emptyCtaText}>{t('dash.logAMeal')}</Text>
+            </AnimatedPressable>
           </View>
-        </View>
+        )}
       </ScrollView>
       )}
     </View>

@@ -22,15 +22,6 @@ interface FoodCardProps {
   allergenWarning?: string;
 }
 
-function MacroPill({ value, label, color, styles }: { value: number; label: string; color: string; styles: any }) {
-  return (
-    <View style={[styles.pill, { backgroundColor: `${color}20` }]}>
-      <Text style={[styles.pillValue, { color }]}>{Math.round(value)}</Text>
-      <Text style={styles.pillLabel}>{label}</Text>
-    </View>
-  );
-}
-
 export default function FoodCard({ item, onPress, onAdd, compact = false, allergenWarning }: FoodCardProps) {
   const { t } = useLanguage();
   const { colors } = useTheme();
@@ -42,7 +33,6 @@ export default function FoodCard({ item, onPress, onAdd, compact = false, allerg
   let carbs    = 0;
   let fat      = 0;
   let badge    = '';
-  let badgeColor: string = colors.primary;
 
   if (item.source === 'food') {
     const f = item.data as Food;
@@ -52,7 +42,6 @@ export default function FoodCard({ item, onPress, onAdd, compact = false, allerg
     carbs    = f.carbs_per_100g;
     fat      = f.fat_per_100g;
     badge    = f.is_raw ? t('card.per100gRaw') : t('card.per100g');
-    badgeColor = colors.textMuted;
   } else if (item.source === 'recipe') {
     const r = item.data as any;
     name     = r.name;
@@ -65,7 +54,6 @@ export default function FoodCard({ item, onPress, onAdd, compact = false, allerg
     badge    = isPortioned
       ? t('card.recipePortion', { country: r.country, grams: Math.round(r.macros_per_portion.portion_g) })
       : t('card.recipePer100g', { country: r.country });
-    badgeColor = colors.accent;
   } else {
     const rf = item.data as RestaurantFood;
     name     = rf.name;
@@ -73,29 +61,24 @@ export default function FoodCard({ item, onPress, onAdd, compact = false, allerg
     protein  = rf.protein;
     carbs    = rf.carbs;
     fat      = rf.fat;
-    badge    = rf.restaurant_name;
-    badgeColor = colors.warning;
+    badge    = rf.serving_size_g > 0 ? `${rf.restaurant_name} · ${Math.round(rf.serving_size_g)} g` : rf.restaurant_name;
   }
 
   return (
     <AnimatedPressable onPress={onPress} style={styles.card} scaleTo={0.98}>
       <View style={styles.top}>
         <View style={styles.nameRow}>
-          <Text style={styles.name} numberOfLines={1}>{name}</Text>
-          <View style={[styles.badge, { borderColor: `${badgeColor}50` }]}>
-            <Text style={[styles.badgeText, { color: badgeColor }]}>{badge}</Text>
-          </View>
+          <Text style={styles.name}>{name}</Text>
+          <Text style={styles.portion}>{badge} · {Math.round(calories)} {t('macro.kcal')}</Text>
+          {!compact && <Text style={styles.macroLine}>P {Math.round(protein)} g     C {Math.round(carbs)} g     F {Math.round(fat)} g</Text>}
         </View>
-        <Text style={styles.calories}>{Math.round(calories)} <Text style={styles.kcal}>{t('macro.kcal')}</Text></Text>
+        {onAdd && !compact && (
+          <AnimatedPressable accessibilityRole="button" accessibilityLabel={t('search.addNamed', { name })}
+            onPress={onAdd} style={styles.addBtn} scaleTo={0.95} hapticStyle="Medium">
+            <Ionicons name="add" size={22} color={colors.textPrimary} />
+          </AnimatedPressable>
+        )}
       </View>
-
-      {!compact && (
-        <View style={styles.macros}>
-          <MacroPill value={protein} label="P" color={colors.protein} styles={styles} />
-          <MacroPill value={carbs}   label="C" color={colors.carbs} styles={styles} />
-          <MacroPill value={fat}     label="F" color={colors.fat} styles={styles} />
-        </View>
-      )}
 
       {allergenWarning ? (
         <View style={styles.allergenBadge}>
@@ -104,11 +87,6 @@ export default function FoodCard({ item, onPress, onAdd, compact = false, allerg
         </View>
       ) : null}
 
-      {onAdd && !compact && (
-        <AnimatedPressable onPress={onAdd} style={styles.addBtn} hitSlop={10} scaleTo={0.8} hapticStyle="Medium">
-          <Ionicons name="add-circle" size={28} color={colors.primary} />
-        </AnimatedPressable>
-      )}
     </AnimatedPressable>
   );
 }
@@ -126,7 +104,6 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
   },
   nameRow: {
     flex: 1,
@@ -138,31 +115,8 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: FontWeight.semibold,
     color: colors.textPrimary,
   },
-  badge: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: Radius.sm,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  badgeText: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.medium,
-  },
-  calories: {
-    fontSize: FontSize.xl,
-    fontWeight: FontWeight.bold,
-    color: colors.calories,
-  },
-  kcal: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.regular,
-    color: colors.textMuted,
-  },
-  macros: {
-    flexDirection: 'row',
-    gap: 6,
-  },
+  portion: { fontSize: 14, color: colors.textSecondary },
+  macroLine: { fontSize: 13, fontWeight: '500', color: colors.textSecondary, marginTop: 3 },
   allergenBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -181,25 +135,5 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: FontWeight.bold,
     flexShrink: 1,
   },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-  },
-  pillValue: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.bold,
-  },
-  pillLabel: {
-    fontSize: FontSize.xs,
-    color: colors.textMuted,
-  },
-  addBtn: {
-    position: 'absolute',
-    right: Spacing.md,
-    bottom: Spacing.sm,
-  },
+  addBtn: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center', width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent + '35' },
 });

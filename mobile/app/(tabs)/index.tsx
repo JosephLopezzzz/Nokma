@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  RefreshControl, Animated, TouchableOpacity, Dimensions
+  RefreshControl, Animated
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
+import WeeklyActivityCard from '../../components/WeeklyActivityCard';
 import { router } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,8 +18,7 @@ import DashboardTutorial, {
 } from '../../components/DashboardTutorial';
 import { useCoachMessage } from '../../hooks/useCoachMessage';
 import { useStreak } from '../../hooks/useStreak';
-import { getQualityColor, getLevelEmoji } from '../../services/streakService';
-import { Colors as StaticColors, FontSize, FontWeight, Spacing, Radius, MEAL_TYPES, ThemeColors } from '../../constants/theme';
+import { FontSize, FontWeight, Spacing, Radius, ThemeColors } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import AnimatedPressable from '../../components/AnimatedPressable';
 
@@ -103,26 +102,13 @@ export default function DashboardScreen() {
   const { user, dailySteps } = useAuth();
   const { lang, t } = useLanguage();
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = React.useMemo(() => getStyles(colors), [colors]);
-  const { meals, totals, targets, remaining, isLoading, loadToday } = useMeals();
-  const { streakInfo, refresh: refreshStreak } = useStreak(totals.calories, targets);
+  const { meals, totals, targets, isLoading, loadToday } = useMeals();
+  const { streakInfo } = useStreak(totals.calories, targets);
   const [showTutorial, setShowTutorial] = useState(false);
   const [confirmationMsg, setConfirmationMsg] = useState<string | null>(null);
   const prevMealCount = useRef(meals.length);
-
-  // Streak chip pulse animation
-  const streakPulse = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (streakInfo.currentStreak > 0) {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(streakPulse, { toValue: 1.12, duration: 900, useNativeDriver: true }),
-          Animated.timing(streakPulse, { toValue: 1,    duration: 900, useNativeDriver: true }),
-        ])
-      ).start();
-    }
-  }, [streakInfo.currentStreak]);
 
   const fabRef = useRef<View>(null);
   const trackerRef = useRef<View>(null);
@@ -201,7 +187,6 @@ export default function DashboardScreen() {
 
   return (
     <View style={styles.root}>
-      <ExpoImage source={require('../../assets/dashboard_bg.jpeg')} style={styles.bgImage} contentFit="cover" />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.scrollContent}
@@ -218,7 +203,11 @@ export default function DashboardScreen() {
           {/* Header */}
           <View style={[styles.headerWrapper, { paddingTop: insets.top + Spacing.lg }]}>
             <View style={styles.header}>
-              <Text style={[styles.nokmaTitle, isDark && { color: '#FFFFFF' }]}>NOKMA</Text>
+              <Text style={styles.nokmaTitle}>NOKMA</Text>
+              <AnimatedPressable style={styles.coachLink} accessibilityRole="button" onPress={() => router.push('/chat-modal')}>
+                <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.textSecondary} />
+                <Text style={styles.coachLinkText}>{t('dash.askCoach')}</Text>
+              </AnimatedPressable>
             </View>
 
             <View ref={coachRef}>
@@ -254,7 +243,7 @@ export default function DashboardScreen() {
                 <View style={styles.quickActionsCol}>
                   <View ref={fabRef}>
                     <AnimatedPressable style={[styles.quickActionBtn, styles.primaryActionBtn]} onPress={() => router.push('/(tabs)/log')} scaleTo={0.95}>
-                      <Ionicons name="restaurant" size={20} color="#FFFFFF" />
+                      <Ionicons name="add" size={20} color="#FFFFFF" />
                       <Text style={[styles.quickActionText, { color: '#FFFFFF' }]}>{t('dash.logAMeal')}</Text>
                     </AnimatedPressable>
                   </View>
@@ -262,6 +251,66 @@ export default function DashboardScreen() {
                     <Ionicons name="search" size={20} color={colors.textPrimary} />
                     <Text style={styles.quickActionText}>{t('search.title')}</Text>
                   </AnimatedPressable>
+                </View>
+              </View>
+              {/* Slim macro trio bars */}
+              <View style={styles.macroTrio}>
+                <View style={styles.slimMacroRow}>
+                  <View style={[styles.slimTrack, { backgroundColor: colors.bgElevated }]}>
+                    <View
+                      style={[
+                        styles.slimFill,
+                        {
+                          width: `${Math.min((totals.protein / Math.max(proteinTarget, 1)) * 100, 100)}%`,
+                          backgroundColor: colors.protein,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.slimLabel}>
+                    {t('macro.protein')}{' '}
+                    <Text style={styles.slimVal}>
+                      {Math.round(totals.protein)}/{proteinTarget}g
+                    </Text>
+                  </Text>
+                </View>
+                <View style={styles.slimMacroRow}>
+                  <View style={[styles.slimTrack, { backgroundColor: colors.bgElevated }]}>
+                    <View
+                      style={[
+                        styles.slimFill,
+                        {
+                          width: `${Math.min((totals.carbs / Math.max(carbsTarget, 1)) * 100, 100)}%`,
+                          backgroundColor: colors.carbs,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.slimLabel}>
+                    {t('macro.carbs')}{' '}
+                    <Text style={styles.slimVal}>
+                      {Math.round(totals.carbs)}/{carbsTarget}g
+                    </Text>
+                  </Text>
+                </View>
+                <View style={styles.slimMacroRow}>
+                  <View style={[styles.slimTrack, { backgroundColor: colors.bgElevated }]}>
+                    <View
+                      style={[
+                        styles.slimFill,
+                        {
+                          width: `${Math.min((totals.fat / Math.max(fatTarget, 1)) * 100, 100)}%`,
+                          backgroundColor: colors.fat,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.slimLabel}>
+                    {t('macro.fat')}{' '}
+                    <Text style={styles.slimVal}>
+                      {Math.round(totals.fat)}/{fatTarget}g
+                    </Text>
+                  </Text>
                 </View>
               </View>
             </View>
@@ -277,132 +326,7 @@ export default function DashboardScreen() {
               </View>
             )}
 
-            {/* Slim macro trio bars */}
-            <View style={styles.macroTrio}>
-              <View style={styles.slimMacroRow}>
-                <View style={[styles.slimTrack, { backgroundColor: colors.bgElevated }]}>
-                  <View
-                    style={[
-                      styles.slimFill,
-                      {
-                        width: `${Math.min((totals.protein / Math.max(proteinTarget, 1)) * 100, 100)}%`,
-                        backgroundColor: colors.protein,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.slimLabel}>
-                  {t('macro.protein')}{' '}
-                  <Text style={styles.slimVal}>
-                    {Math.round(totals.protein)}/{proteinTarget}g
-                  </Text>
-                </Text>
-              </View>
-              <View style={styles.slimMacroRow}>
-                <View style={[styles.slimTrack, { backgroundColor: colors.bgElevated }]}>
-                  <View
-                    style={[
-                      styles.slimFill,
-                      {
-                        width: `${Math.min((totals.carbs / Math.max(carbsTarget, 1)) * 100, 100)}%`,
-                        backgroundColor: colors.carbs,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.slimLabel}>
-                  {t('macro.carbs')}{' '}
-                  <Text style={styles.slimVal}>
-                    {Math.round(totals.carbs)}/{carbsTarget}g
-                  </Text>
-                </Text>
-              </View>
-              <View style={styles.slimMacroRow}>
-                <View style={[styles.slimTrack, { backgroundColor: colors.bgElevated }]}>
-                  <View
-                    style={[
-                      styles.slimFill,
-                      {
-                        width: `${Math.min((totals.fat / Math.max(fatTarget, 1)) * 100, 100)}%`,
-                        backgroundColor: colors.fat,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.slimLabel}>
-                  {t('macro.fat')}{' '}
-                  <Text style={styles.slimVal}>
-                    {Math.round(totals.fat)}/{fatTarget}g
-                  </Text>
-                </Text>
-              </View>
-            </View>
-
-            {/* Streak Dashboard Widget */}
-            <AnimatedPressable onPress={() => router.push('/(tabs)/progress')} scaleTo={0.97}>
-              <View
-                style={[
-                  styles.streakWidgetCard,
-                  {
-                    backgroundColor: streakInfo.levelName === 'Spark' ? colors.bgElevated : colors.primary,
-                    borderWidth: streakInfo.levelName === 'Spark' ? 1 : 0,
-                    borderColor: colors.border,
-                  }
-                ]}
-              >
-                <View style={styles.streakWidgetRow}>
-                  <View style={styles.streakWidgetInfo}>
-                    <Text style={[styles.streakWidgetTitle, streakInfo.levelName === 'Spark' && {color: colors.textPrimary}]}>
-                      {streakInfo.currentStreak} Day Streak
-                    </Text>
-                    <Text style={[styles.streakWidgetSubtitle, streakInfo.levelName === 'Spark' && {color: colors.textSecondary}]}>
-                      {streakInfo.levelName} Level
-                    </Text>
-                  </View>
-                  <Animated.Text style={[styles.streakWidgetEmoji, { transform: [{ scale: streakPulse }] }]}>
-                    {getLevelEmoji(streakInfo.currentLevel)}
-                  </Animated.Text>
-                </View>
-                
-                {streakInfo.weekHeatmap.length > 0 && (
-                  <View style={styles.streakWidgetHeatmapRow}>
-                    {streakInfo.weekHeatmap.map((entry, idx) => {
-                      const dotColor = getQualityColor(entry.quality);
-                      const isToday = idx === streakInfo.weekHeatmap.length - 1;
-                      const dayLabels = ['Su','Mo','Tu','We','Th','Fr','Sa'];
-                      const dayObj = new Date(entry.date + 'T00:00:00');
-                      const dayLabel = dayLabels[dayObj.getDay()];
-                      return (
-                        <View key={entry.date} style={styles.miniHeatmapCell}>
-                          <Text style={[
-                            styles.streakWidgetDayLabel,
-                            streakInfo.levelName === 'Spark' && {color: colors.textSecondary},
-                            isToday && { fontWeight: FontWeight.bold },
-                          ]}>{dayLabel}</Text>
-                          <View style={[
-                            styles.streakWidgetDot,
-                            {
-                              backgroundColor: entry.quality > 0 ? dotColor : 'rgba(255,255,255,0.2)',
-                              borderColor: entry.quality > 0 ? dotColor : 'rgba(255,255,255,0.4)',
-                            },
-                            streakInfo.levelName === 'Spark' && entry.quality === 0 && {
-                              backgroundColor: colors.bgCard, borderColor: colors.border
-                            },
-                            isToday && { borderColor: streakInfo.levelName === 'Spark' ? colors.textPrimary : '#FFF', borderWidth: 2 },
-                          ]}>
-                            {entry.quality >= 2 && (
-                              <Text style={styles.miniHeatmapEmoji}>
-                                {entry.quality === 3 ? '🎯' : '👍'}
-                              </Text>
-                            )}
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            </AnimatedPressable>
+            <WeeklyActivityCard entries={streakInfo.weekHeatmap} />
           </View>
         </View>
       </ScrollView>
@@ -420,127 +344,28 @@ export default function DashboardScreen() {
 
 const getStyles = (colors: ThemeColors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  bgImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 480, // Covers upper portion, creating the sky/gradient look
+  coachLink: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44,
+    paddingHorizontal: 14, backgroundColor: colors.bgCard,
+    borderColor: colors.border, borderWidth: 1, borderRadius: Radius.full,
   },
-  // ── 7-day mini heatmap ────────────────────────────────────────────────────
-  miniHeatmapRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-  },
-  miniHeatmapCell: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  miniHeatmapDayLabel: {
-    fontSize: 9,
-    color: colors.textMuted,
-    fontWeight: FontWeight.medium,
-    textTransform: 'uppercase',
-  },
-  miniHeatmapDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  miniHeatmapEmoji: {
-    fontSize: 14,
-  },
-  streakWidgetCard: {
-    borderRadius: 20,
-    padding: Spacing.lg,
-    marginVertical: Spacing.xs,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  streakWidgetRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  streakWidgetInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  streakWidgetTitle: {
-    fontSize: FontSize.xl,
-    fontWeight: FontWeight.extrabold,
-    color: '#FFF',
-  },
-  streakWidgetSubtitle: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
-    color: 'rgba(255,255,255,0.9)',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  streakWidgetEmoji: {
-    fontSize: 42,
-  },
-  streakWidgetHeatmapRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: Spacing.md,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  streakWidgetDayLabel: {
-    fontSize: FontSize.xs,
-    color: 'rgba(255,255,255,0.8)',
-    fontWeight: FontWeight.medium,
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-  },
-  streakWidgetDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  coachLinkText: { fontSize: FontSize.sm, color: colors.textPrimary, fontWeight: '600' },
   scrollContent: {
     flexGrow: 1,
   },
   headerWrapper: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xl,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
     gap: Spacing.sm,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     marginBottom: Spacing.xs,
   },
   contentCard: {
-    flex: 1,
-    backgroundColor: colors.bgCard,
-    borderTopLeftRadius: 40,
-    borderTopRightRadius: 40,
-    padding: Spacing.lg,
-    paddingBottom: 110,
-    gap: Spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 8,
+    flex: 1, paddingHorizontal: Spacing.md, paddingBottom: 112, gap: Spacing.md,
   },
   nokmaTitle: {
     fontSize: FontSize.xxl,
@@ -549,7 +374,7 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: 2,
   },
   ringCard: {
-    backgroundColor: 'transparent',
+    backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderRadius: Radius.lg,
     padding: Spacing.md,
     alignItems: 'center',
     gap: Spacing.md,
@@ -588,6 +413,7 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 2,
   },
   topDashboardRow: {
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
@@ -600,7 +426,8 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 5,
+    paddingHorizontal: 6,
     backgroundColor: colors.bgElevated,
     paddingVertical: 16,
     borderRadius: Radius.full,
@@ -620,6 +447,8 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   quickActionText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: FontSize.sm,
     color: colors.textPrimary,
     fontWeight: FontWeight.bold,
@@ -650,12 +479,8 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
   },
 
   macroTrio: {
-    backgroundColor: colors.bgCard,
-    borderRadius: Radius.lg,
-    padding: Spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 8,
+    alignSelf: 'stretch', borderTopWidth: 1, borderTopColor: colors.borderLight,
+    paddingTop: Spacing.md, gap: 8,
   },
   slimMacroRow: {
     flexDirection: 'row',

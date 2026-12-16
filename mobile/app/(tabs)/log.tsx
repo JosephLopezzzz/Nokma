@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable,
+  View, Text, StyleSheet, ScrollView, Pressable, TextInput,
   KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -39,6 +39,10 @@ export default function LogMealScreen() {
   const [tab,      setTab]      = useState<'manual' | 'preview'>('manual');
   const [networkStatus, setNetworkStatus] = useState(true);
   const [showScanner, setShowScanner] = useState(false);
+  const [scannedServing, setScannedServing] = useState<ProgressiveNutritionData | null>(null);
+  const [servings, setServings] = useState('1');
+  const amount = Number(servings.trim().replace(',', '.'));
+  const validServing = Number.isFinite(amount) && amount > 0;
   const params = useLocalSearchParams();
   const activeMeal = React.useMemo(() => getMealMeta(isDark, mealType), [isDark, mealType]);
 
@@ -102,12 +106,13 @@ export default function LogMealScreen() {
     }
   };
 
-  const confirmAddItem = async (item: LogItem) => {
+  const confirmAddItem = async (item: LogItem, onAdded?: () => void) => {
     const keywords = await resolveLogItemKeywords(item);
     const matched = findAllergenMatches(user, keywords);
 
     if (matched.length === 0) {
-      addItem(item);
+      void addItem(item);
+      onAdded?.();
       return;
     }
 
@@ -120,7 +125,10 @@ export default function LogMealScreen() {
         {
           text: t('log.logAnyway'),
           style: 'destructive' as const,
-          onPress: () => addItem(item, true),
+          onPress: () => {
+            void addItem(item, true);
+            onAdded?.();
+          },
         },
       ],
     );
@@ -156,29 +164,28 @@ export default function LogMealScreen() {
     }
   };
 
-  const handleCaptureScanner = async (parsed: ProgressiveNutritionData) => {
+  const handleCaptureScanner = (result: ProgressiveNutritionData) => {
     setShowScanner(false);
-    try {
-      const scannedItem: LogItem = {
-        type: 'manual',
-        food_type: parsed.product_name || 'Scanned Food',
-        quantity_g: parsed.serving_size.value || 100,
-        manual_macros: {
-          calories: parsed.nutrition.calories?.value || 0,
-          protein: parsed.nutrition.protein?.value || 0,
-          carbs: parsed.nutrition.total_carbohydrates?.value || 0,
-          fat: parsed.nutrition.total_fat?.value || 0,
-        },
-        method: 'raw',
-        with_bones: false,
-      };
-      
-      confirmAddItem(scannedItem);
-      showToast({ type: 'success', title: 'Scan Successful', subtitle: `Added ${parsed.product_name || 'Scanned Food'} from label.` });
-    } catch (e: any) {
-      console.error('Scan failed:', e);
-      Alert.alert('Scan Failed', e.message || 'Could not read the nutrition label.');
-    }
+    setServings('1');
+    setScannedServing(result);
+  };
+
+  const addScannedServing = async () => {
+    if (!scannedServing || !validServing) return;
+    const { nutrition, product_name, serving_size } = scannedServing;
+    await confirmAddItem({
+      type: 'manual',
+      food_type: product_name || t('scan.scannedFood'),
+      quantity_g: (serving_size.value || 100) * amount,
+      manual_macros: {
+        calories: (nutrition.calories?.value ?? 0) * amount,
+        protein: (nutrition.protein?.value ?? 0) * amount,
+        carbs: (nutrition.total_carbohydrates?.value ?? 0) * amount,
+        fat: (nutrition.total_fat?.value ?? 0) * amount,
+      },
+      method: 'raw',
+      with_bones: false,
+    }, () => setScannedServing(null));
   };
 
   return (
@@ -293,18 +300,36 @@ export default function LogMealScreen() {
           </View>
         )}
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>{t('log.manualEntry')}</Text>
-          
-          <AnimatedPressable style={styles.scanBtn} onPress={() => setShowScanner(true)} disabled={loading} scaleTo={0.97}>
-            <Ionicons name="barcode-outline" size={22} color={colors.primary} />
+        {scannedServing && (
+          <View style={styles.card}>
+            <Text style={styles.scanBtnSub}>{t(scannedServing.is_estimate ? 'scan.estimate' : 'scan.printed')}</Text>
+            <Text style={styles.sectionTitle}>{scannedServing.product_name || t('scan.scannedFood')}</Text>
+            <Text style={styles.pendingLabel}>{t('scan.servings')}</Text>
+            <TextInput style={[styles.servingsField, { color: colors.textPrimary, borderColor: colors.border }]}
+              accessibilityLabel={t('scan.servings')} keyboardType="decimal-pad" value={servings} onChangeText={setServings} />
+            {validServing && <Text style={styles.scanBtnSub}>
+              {Math.round((scannedServing.nutrition.calories?.value ?? 0) * amount)} kcal
+              {scannedServing.serving_size.value ? ` · ${Math.round(scannedServing.serving_size.value * amount)} g` : ''}
+            </Text>}
+            <AnimatedPressable style={[styles.submitBtn, !validServing && styles.submitBtnDisabled]} disabled={!validServing} onPress={addScannedServing}>
+              <Text style={styles.submitText}>{t('form.addToMeal')}</Text>
+            </AnimatedPressable>
+            <Pressable accessibilityRole="button" style={styles.cancelScan} onPress={() => setScannedServing(null)}>
+              <Text style={styles.scanBtnSub}>{t('common.cancel')}</Text>
+            </Pressable>
+          </View>
+        )}
+        <AnimatedPressable style={[styles.scanBtn, { backgroundColor: colors.accent + '30' }]} onPress={() => setShowScanner(true)} disabled={loading} scaleTo={0.97}>
+            <Ionicons name="scan-outline" size={22} color={colors.primary} />
             <View style={styles.scanBtnTextWrap}>
-              <Text style={styles.scanBtnText}>Scan Nutrition Facts Label</Text>
-              <Text style={styles.scanBtnSub}>Camera · works offline</Text>
+              <Text style={styles.scanBtnText}>{t('scan.labelTitle')}</Text>
+              <Text style={styles.scanBtnSub}>{t('scan.labelHint')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </AnimatedPressable>
 
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>{t('log.manualEntry')}</Text>
           <ManualEntryForm
             onSubmit={confirmAddItem}
             accentFg={activeMeal.fg}
@@ -427,6 +452,8 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  servingsField: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 48, marginVertical: 8, fontSize: 16 },
+  cancelScan: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.bold,

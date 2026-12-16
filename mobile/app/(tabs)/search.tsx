@@ -432,6 +432,17 @@ export default function SearchScreen() {
     <View style={styles.root}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
+        <View style={styles.titleRow}>
+          <Text style={styles.screenTitle}>{t('search.title')}</Text>
+          {activeTab === 'restaurant' && (
+            <AnimatedPressable style={styles.headerAction} accessibilityRole="button" accessibilityLabel={t('scan.captureMenu')} onPress={() => setShowScanner(true)}>
+              <Ionicons name="scan-outline" size={21} color={colors.textPrimary} />
+            </AnimatedPressable>
+          )}
+          <AnimatedPressable style={styles.headerAction} accessibilityRole="button" accessibilityLabel={t('search.addCustomFood')} onPress={() => setModalVisible(true)}>
+            <Ionicons name="add" size={24} color={colors.primary} />
+          </AnimatedPressable>
+        </View>
         <View style={styles.searchRow}>
           <Ionicons name="search" size={22} color={colors.textSecondary} />
           <TextInput
@@ -499,18 +510,6 @@ export default function SearchScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
-
-      {/* Floating Action Button (FAB) */}
-      <View style={styles.fabContainer}>
-        {activeTab === 'restaurant' && (
-          <AnimatedPressable style={[styles.fab, styles.fabSecondary]} onPress={() => setShowScanner(true)} scaleTo={0.9}>
-            <Ionicons name="scan" size={24} color={colors.textPrimary} />
-          </AnimatedPressable>
-        )}
-        <AnimatedPressable style={styles.fab} onPress={() => setModalVisible(true)} scaleTo={0.9}>
-          <Ionicons name="add" size={32} color="#FFFFFF" />
-        </AnimatedPressable>
-      </View>
 
       <ScannerCamera
         visible={showScanner}
@@ -862,36 +861,9 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
   tabSegmentText: { fontSize: FontSize.sm, color: colors.textSecondary, fontWeight: FontWeight.medium },
   tabSegmentTextActive: { color: colors.primary, fontWeight: FontWeight.bold },
   
-  fabContainer: {
-    position: 'absolute',
-    bottom: 96,
-    right: Spacing.xl,
-    gap: Spacing.md,
-    alignItems: 'center',
-  },
-  fab: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  fabSecondary: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.bgElevated,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  screenTitle: { flex: 1, fontSize: 28, fontWeight: '800', color: colors.textPrimary },
+  headerAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgElevated, borderRadius: 16 },
 
   cardWrapper: { marginBottom: Spacing.md },
   deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: -8, paddingRight: Spacing.md, gap: 4 },

@@ -1,5 +1,8 @@
+import { requireOptionalNativeModule } from 'expo';
+import { parseLabel, type LabelLine, type LabelDraft } from '../services/labelReader';
+import OfflineLabelReview from './OfflineLabelReview';
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Text, Animated, Dimensions, Modal, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Text, Animated, Dimensions, Modal, ScrollView, Image, ActivityIndicator, Platform } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
@@ -7,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Rect, Mask, LinearGradient, Stop } from 'react-native-svg';
 import { Spacing, Radius } from '../constants/theme';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   scanNutritionFactsProgressive,
@@ -109,7 +113,7 @@ function cutoutCropRect(photoW: number, photoH: number, padding: number) {
  * Crops the capture to the guide box and re-encodes it at a size worth sending.
  * Falls back to the uncropped frame if the geometry doesn't work out.
  */
-async function prepareImage(uri: string, photoW: number, photoH: number, padding: number) {
+async function prepareImage(uri: string, photoW: number, photoH: number, padding: number, base64: boolean) {
   const ctx = ImageManipulator.manipulate(uri);
   const rect = cutoutCropRect(photoW, photoH, padding);
   if (rect) ctx.crop(rect);
@@ -122,7 +126,7 @@ async function prepareImage(uri: string, photoW: number, photoH: number, padding
   }
 
   const rendered = await ctx.renderAsync();
-  return rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+  return rendered.saveAsync({ format: SaveFormat.JPEG, compress: base64 ? 0.7 : 0.95, base64 });
 }
 
 export default function ScannerCamera({ visible, onCapture, onClose, mode = 'label' }: ScannerCameraProps) {
@@ -132,12 +136,15 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
   const [scannedData, setScannedData] = useState<ProgressiveNutritionData | null>(null);
   /** Set once a scan resolves, so the user can check the values before they're used. */
   const [reviewData, setReviewData] = useState<ProgressiveNutritionData | null>(null);
+  const offlineLabel = Platform.OS === 'android' && mode === 'label';
+  const [labelReview, setLabelReview] = useState<{ draft: LabelDraft; uri: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isTorchOn, setIsTorchOn] = useState(false);
   const maskOpacityAnim = useRef(new Animated.Value(1)).current;
   const cameraRef = useRef<CameraView>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const copy = MODE_COPY[mode];
   
@@ -153,7 +160,7 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
   }, [capturedImage, maskOpacityAnim]);
 
   useEffect(() => {
-    if (visible && permission?.granted && !isProcessing && !reviewData) {
+    if (visible && permission?.granted && !isProcessing && !reviewData && !labelReview) {
       Animated.loop(
         Animated.sequence([
           Animated.timing(laserAnim, {
@@ -172,7 +179,7 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
       laserAnim.stopAnimation();
       laserAnim.setValue(-100);
     }
-  }, [visible, permission, isProcessing, reviewData]);
+  }, [visible, permission, isProcessing, reviewData, labelReview]);
 
   // A scan outliving the component would resolve into unmounted state, so cut it loose.
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -207,6 +214,7 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
     setScannedData(null);
     setReviewData(null);
     setCapturedImage(null);
+    setLabelReview(null);
   };
 
   const handleCancel = () => {
@@ -248,8 +256,19 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
         if (!photo?.uri) throw new Error('capture-failed');
 
         setCapturedImage(photo.uri);
-        const prepared = await prepareImage(photo.uri, photo.width, photo.height, copy.cropPadding);
+        const prepared = await prepareImage(photo.uri, photo.width, photo.height, copy.cropPadding, !offlineLabel);
         if (controller.signal.aborted) return;
+        if (offlineLabel) {
+          const reader = requireOptionalNativeModule<{ readLines(uri: string): Promise<LabelLine[]> }>('NokmaLabel');
+          if (!reader) throw new Error('reader-unavailable');
+          const lines = await reader.readLines(prepared.uri);
+          if (controller.signal.aborted) return;
+          const draft = parseLabel(lines);
+          setIsProcessing(false);
+          setScannedData(null);
+          setLabelReview({ draft, uri: prepared.uri });
+          return;
+        }
         if (!prepared.base64) throw new Error('capture-failed');
 
         const scan = mode === 'menu' ? scanMenuItemProgressive : scanNutritionFactsProgressive;
@@ -259,6 +278,7 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
           controller.signal
         );
 
+        if (controller.signal.aborted) return;
         if (finalData.nutrition.calories?.value === null) {
           throw new Error('no-food-found');
         }
@@ -288,6 +308,8 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
           setErrorMsg('The AI service is experiencing high demand. Please try again later or log manually.');
         } else if (errorMessage.includes('429')) {
           setErrorMsg('Rate limit exceeded. Please wait a moment and try again.');
+        } else if (errorMessage === 'reader-unavailable') {
+          setErrorMsg(t('scan.updateReader'));
         } else if (errorMessage === 'capture-failed') {
           setErrorMsg('Failed to capture image. Please try again.');
         } else {
@@ -312,7 +334,7 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
     ];
 
     // Serving size drives the whole macro calculation for a menu item, so surface it.
-    if (mode === 'menu') {
+    if (mode === 'menu' || data.serving_size.value !== null) {
       fields.unshift({ key: 'serving_size', label: 'Serving', data: data.serving_size });
     }
     return fields;
@@ -345,56 +367,53 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
     );
   };
 
-  const renderReview = () => {
-    if (!reviewData) return null;
+  if (labelReview) {
+    return <OfflineLabelReview initial={labelReview.draft} photo={labelReview.uri} onRetake={handleCancel} onClose={handleClose}
+      onConfirm={data => { resetToCamera(); onCapture(data); }} />;
+  }
 
+  if (reviewData) {
     const weakest = lowestConfidence(reviewData);
-    const source = reviewData.is_estimate
-      ? 'Estimated from known data'
-      : 'Read from printed values';
-
     return (
-      <View style={styles.progressiveContainer}>
-        <Text style={styles.progressiveTitle}>Check these values</Text>
-        {renderIdentity(reviewData)}
-
-        <View style={styles.sourceRow}>
-          <Ionicons
-            name={reviewData.is_estimate ? 'sparkles' : 'document-text'}
-            size={14}
-            color={confidenceStyle(weakest).color}
-          />
-          <Text style={[styles.sourceText, { color: confidenceStyle(weakest).color }]}>
-            {source}
-            {weakest < CONFIDENCE_WEAK ? ' · low confidence' : ''}
-          </Text>
-        </View>
-
-        <ScrollView style={{ maxHeight: 200 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {fieldsFor(reviewData).map(f => (
-            <ProgressiveField key={f.key} label={f.label} data={f.data} />
-          ))}
-        </ScrollView>
-
-        <View style={styles.reviewBtnRow}>
-          <TouchableOpacity style={styles.retakeBtn} onPress={handleCancel}>
-            <Ionicons name="camera-reverse-outline" size={18} color="white" />
-            <Text style={styles.btnText}>Retake</Text>
+      <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
+        <View style={[styles.reviewPage, { backgroundColor: colors.bg, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('scan.retake')} style={styles.backButton} onPress={handleCancel}>
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.useBtn, { backgroundColor: colors.primary }]}
-            onPress={handleAcceptReview}
-          >
-            <Ionicons name="checkmark" size={18} color="white" />
-            <Text style={styles.btnText}>Use values</Text>
-          </TouchableOpacity>
+          <Text style={[styles.reviewHeading, { color: colors.textPrimary }]}>{t('scan.review')}</Text>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingVertical: 16 }}>
+            <View style={[styles.reviewCard, { backgroundColor: colors.accent + '30' }]}>
+              <Text style={{ color: colors.textSecondary }}>{t(reviewData.is_estimate ? 'scan.estimate' : 'scan.printed')}</Text>
+              {!!reviewData.product_name && <Text style={[styles.productName, { color: colors.textPrimary }]}>{reviewData.product_name}</Text>}
+              {!!reviewData.restaurant_name && <Text style={{ color: colors.textSecondary }}>{reviewData.restaurant_name}</Text>}
+              {weakest < CONFIDENCE_WEAK && <Text style={{ color: colors.textPrimary }}>{t('scan.lowConfidence')}</Text>}
+            </View>
+            <View style={[styles.reviewCard, { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border }]}>
+              {fieldsFor(reviewData).map(({ key, label, data }) => (
+                <View key={key} style={[styles.reviewRow, { borderBottomColor: colors.borderLight }]}>
+                  <Text style={{ color: colors.textSecondary, flex: 1 }}>{label}</Text>
+                  <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>
+                    {data.value === null ? '—' : `${data.confidence < CONFIDENCE_OK ? '~' : ''}${data.value} ${data.unit}`}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+          <View style={styles.reviewBtnRow}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.reviewAction, { backgroundColor: colors.bgElevated }]} onPress={handleCancel}>
+              <Text style={[styles.btnText, { color: colors.textPrimary }]}>{t('scan.retake')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.reviewAction, { flex: 2, backgroundColor: colors.primary }]} onPress={handleAcceptReview}>
+              <Text style={[styles.btnText, { color: isDark ? '#171717' : '#FFFFFF' }]}>{t('scan.useValues')}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
+      </Modal>
     );
-  };
+  }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false}>
+    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleClose}>
       <View style={styles.container}>
         <CameraView style={StyleSheet.absoluteFillObject} ref={cameraRef} facing="back" enableTorch={isTorchOn} />
         
@@ -429,7 +448,7 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
               <Ionicons name="close" size={28} color="white" />
             </TouchableOpacity>
             <View style={styles.headerTitleContainer}>
-              <Text style={styles.headerTitle}>{copy.title}</Text>
+              <Text style={styles.headerTitle}>{offlineLabel ? t('scan.offlineTitle') : copy.title}</Text>
               <Text style={styles.headerSubtitle}>{copy.subtitle}</Text>
             </View>
             <TouchableOpacity
@@ -490,8 +509,7 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
           <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.xl }]}>
             {isProcessing ? (
               renderProgressiveFields()
-            ) : reviewData ? (
-              renderReview()
+
             ) : errorMsg ? (
               <View style={styles.errorContainer}>
                 <Text style={styles.errorText}>{errorMsg}</Text>
@@ -500,7 +518,9 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
                 </TouchableOpacity>
               </View>
             ) : (
-              <TouchableOpacity 
+              <>
+              <Text style={styles.captureHint}>{t(mode === 'label' ? 'scan.fitLabel' : 'scan.fitMenu')}</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={t(mode === 'label' ? 'scan.captureLabel' : 'scan.captureMenu')}
                 style={styles.captureBtn} 
                 onPress={takePicture}
               >
@@ -508,6 +528,8 @@ export default function ScannerCamera({ visible, onCapture, onClose, mode = 'lab
                   <View style={[styles.captureBtnCore, { backgroundColor: colors.primary }]} />
                 </View>
               </TouchableOpacity>
+              <Text style={styles.captureLabel}>{t(mode === 'label' ? 'scan.captureLabel' : 'scan.captureMenu')}</Text>
+              </>
             )}
           </View>
         </View>
@@ -567,7 +589,16 @@ const styles = StyleSheet.create({
   errorContainer: { alignItems: 'center', paddingHorizontal: Spacing.xl },
   errorText: { color: '#ff6b6b', textAlign: 'center', fontSize: 16, fontWeight: '500' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg },
-  iconBtn: { padding: Spacing.xs },
+  captureHint: { backgroundColor: 'rgba(20,24,22,0.84)', color: 'white', textAlign: 'center', fontSize: 15, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, marginBottom: 12 },
+  captureLabel: { color: '#fff', fontWeight: '700', marginTop: 5 },
+  reviewPage: { flex: 1, paddingHorizontal: 24 },
+  reviewHeading: { fontSize: 30, fontWeight: '800' },
+  backButton: { width: 48, height: 48, justifyContent: 'center' },
+  reviewCard: { borderRadius: 16, padding: 16, gap: 6 },
+  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  productName: { fontSize: 23, fontWeight: '700' },
+  reviewAction: { flex: 1, minHeight: 52, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { backgroundColor: 'rgba(20,24,22,0.7)', width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   headerTitleContainer: { alignItems: 'center' },
   headerTitle: { color: 'white', fontSize: 18, fontWeight: 'bold' },
   headerSubtitle: { color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 2 },

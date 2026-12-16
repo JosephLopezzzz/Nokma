@@ -53,7 +53,7 @@ import {
   getMetaOptions,
   getActivityLabel,
 } from '../constants/i18n';
-import { Colors, FontSize, FontWeight, Spacing } from '../constants/theme';
+import { onboardingSelection, Colors, FontSize, FontWeight, Spacing } from '../constants/theme';
 
 const STEPS = [
   'language',
@@ -721,7 +721,7 @@ export default function CoachOnboarding() {
                     English
                   </Text>
                   {lang === 'english' && (
-                    <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
+                    <Ionicons name="checkmark-circle" size={22} color={onboardingSelection.ink} />
                   )}
                 </AnimatedPressable>
 
@@ -741,7 +741,7 @@ export default function CoachOnboarding() {
                     Filipino
                   </Text>
                   {lang === 'filipino' && (
-                    <Ionicons name="checkmark-circle" size={22} color={Colors.primary} />
+                    <Ionicons name="checkmark-circle" size={22} color={onboardingSelection.ink} />
                   )}
                 </AnimatedPressable>
               </View>
@@ -802,13 +802,13 @@ export default function CoachOnboarding() {
                     <Ionicons
                       name={s === 'male' ? 'man-outline' : 'woman-outline'}
                       size={22}
-                      color={form.sex === s ? Colors.primary : '#6B7280'}
+                      color={form.sex === s ? onboardingSelection.ink : '#6B7280'}
                     />
                     <Text style={[styles.sexCardText, form.sex === s && styles.optionCardTextActive]}>
                       {s === 'male' ? (t('onboarding.male') || 'Male') : (t('onboarding.female') || 'Female')}
                     </Text>
                     {form.sex === s && (
-                      <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />
+                      <Ionicons name="checkmark-circle" size={18} color={onboardingSelection.ink} />
                     )}
                   </AnimatedPressable>
                 ))}
@@ -958,13 +958,13 @@ export default function CoachOnboarding() {
                       )}
 
                       <View style={[styles.goalIconBox, form.goal === g && styles.goalIconBoxActive]}>
-                        <Ionicons name={iconName} size={20} color={form.goal === g ? Colors.primary : '#6B7280'} />
+                        <Ionicons name={iconName} size={20} color={form.goal === g ? onboardingSelection.ink : '#6B7280'} />
                       </View>
                       <Text style={[styles.goalCardText, form.goal === g && styles.goalCardTextActive]} numberOfLines={1}>
                         {getGoalLabel(lang, g)}
                       </Text>
                       {form.goal === g && (
-                        <Ionicons name="checkmark-circle" size={16} color={Colors.primary} />
+                        <Ionicons name="checkmark-circle" size={16} color={onboardingSelection.ink} />
                       )}
                     </AnimatedPressable>
                   );
@@ -1050,7 +1050,7 @@ export default function CoachOnboarding() {
                       {a === 'no' ? getNoLabel(lang) : a === 'yes' ? getYesLabel(lang) : getSkipLabel(lang)}
                     </Text>
                     {form.healthAnswer === a && (
-                      <Ionicons name="checkmark-circle" size={16} color={Colors.primary} />
+                      <Ionicons name="checkmark-circle" size={16} color={onboardingSelection.ink} />
                     )}
                   </AnimatedPressable>
                 ))}
@@ -1135,7 +1135,7 @@ export default function CoachOnboarding() {
                       {a === 'no' ? getNoLabel(lang) : a === 'yes' ? getYesLabel(lang) : getSkipLabel(lang)}
                     </Text>
                     {form.allergiesAnswer === a && (
-                      <Ionicons name="checkmark-circle" size={16} color={Colors.primary} />
+                      <Ionicons name="checkmark-circle" size={16} color={onboardingSelection.ink} />
                     )}
                   </AnimatedPressable>
                 ))}
@@ -1630,9 +1630,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   unitOption: { paddingHorizontal: 12, paddingVertical: 14, backgroundColor: '#FFFFFF' },
-  unitOptionActive: { backgroundColor: Colors.primary },
+  unitOptionActive: { backgroundColor: onboardingSelection.fill},
   unitText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: '#4B5563' },
-  unitTextActive: { color: '#FFFFFF', fontWeight: FontWeight.bold },
+  unitTextActive: { color: onboardingSelection.ink, fontWeight: FontWeight.bold },
 
   sectionSpacer: { height: Spacing.sm },
   sectionTitle: {
@@ -1674,8 +1674,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   optionCardActive: {
-    borderColor: Colors.primary,
-    backgroundColor: '#FFF5EE',
+    borderColor: onboardingSelection.border,
+    backgroundColor: onboardingSelection.fill,
   },
   optionCardText: {
     fontSize: FontSize.md,
@@ -1683,7 +1683,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   optionCardTextActive: {
-    color: Colors.primary,
+    color: onboardingSelection.ink,
     fontWeight: FontWeight.bold,
   },
 
@@ -1826,8 +1826,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   goalCardActive: {
-    borderColor: Colors.primary,
-    backgroundColor: '#FFF5EE',
+    borderColor: onboardingSelection.border,
+    backgroundColor: onboardingSelection.fill,
   },
   goalCardSuggested: {
     borderColor: '#FDBA74',
@@ -1857,7 +1857,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   goalIconBoxActive: {
-    backgroundColor: '#FFE3DC',
+    backgroundColor: onboardingSelection.fill,
   },
   goalCardText: {
     fontSize: FontSize.sm,
@@ -1866,7 +1866,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   goalCardTextActive: {
-    color: Colors.primary,
+    color: onboardingSelection.ink,
     fontWeight: FontWeight.bold,
   },
 
@@ -1899,8 +1899,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   stepperPillActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+    borderColor: onboardingSelection.border,
+    backgroundColor: onboardingSelection.fill,
   },
   stepperPillNum: {
     fontSize: FontSize.md,
@@ -1908,7 +1908,7 @@ const styles = StyleSheet.create({
     color: '#374151',
   },
   stepperPillNumActive: {
-    color: '#FFFFFF',
+    color: onboardingSelection.ink,
   },
   stepperPillSub: {
     fontSize: 10,
@@ -1917,7 +1917,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   stepperPillSubActive: {
-    color: '#FFFFFF',
+    color: onboardingSelection.ink,
   },
   activityInfoCard: {
     backgroundColor: '#FFFFFF',
@@ -1972,8 +1972,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   choiceChipActive: {
-    borderColor: Colors.primary,
-    backgroundColor: '#FFF5EE',
+    borderColor: onboardingSelection.border,
+    backgroundColor: onboardingSelection.fill,
   },
   choiceChipText: {
     fontSize: FontSize.sm,
@@ -1981,7 +1981,7 @@ const styles = StyleSheet.create({
     color: '#374151',
   },
   choiceChipTextActive: {
-    color: Colors.primary,
+    color: onboardingSelection.ink,
     fontWeight: FontWeight.bold,
   },
 

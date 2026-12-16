@@ -190,75 +190,6 @@ function TabItem({
   );
 }
 
-function CenterActionButton({
-  onPress,
-  primaryColor,
-  barColor,
-  barBorderColor,
-}: {
-  onPress: () => void;
-  primaryColor: string;
-  barColor: string;
-  barBorderColor: string;
-}) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-
-  const handlePressIn = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 0.92,
-      useNativeDriver: true,
-      speed: 50,
-      bounciness: 10,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 50,
-      bounciness: 10,
-    }).start();
-  };
-
-  return (
-    <View style={styles.centerButtonWrapper} pointerEvents="box-none">
-      {/* Curved notch backdrop cradle — color-matched to bar to hide seam */}
-      <View
-        style={[
-          styles.notchCradle,
-          { backgroundColor: barColor, borderColor: barBorderColor },
-        ]}
-      />
-
-      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-        <Pressable
-          onPress={() => {
-            if (Platform.OS !== 'web') {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-            }
-            onPress();
-          }}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
-          style={[
-            styles.centerFab,
-            {
-              backgroundColor: primaryColor,
-              shadowColor: primaryColor,
-              borderColor: barColor,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Scan and log meal"
-        >
-          <Ionicons name="scan" size={26} color="#FFFFFF" />
-        </Pressable>
-      </Animated.View>
-    </View>
-  );
-}
-
 export default function FloatingTabBar({
   state,
   descriptors,
@@ -274,22 +205,6 @@ export default function FloatingTabBar({
   const activeColor = colors.primary;
   const inactiveColor = colors.textSecondary;
   const pillColor = colors.primaryGlow;
-  const barShadow = isDark
-    ? {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.5,
-        shadowRadius: 18,
-        elevation: 12,
-      }
-    : {
-        shadowColor: '#2F3E46',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 6,
-      };
-
   // Keyboard avoidance animation
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   const translateYAnim = useRef(new Animated.Value(0)).current;
@@ -331,14 +246,14 @@ export default function FloatingTabBar({
   const centerRoute = state.routes.find((r) => r.name === 'log');
   const rightRoutes = state.routes.filter((r) => r.name === 'progress' || r.name === 'profile');
 
-  const bottomInset = Math.max(insets.bottom, 16);
+  const bottomInset = Math.max(insets.bottom, 4);
 
   return (
     <Animated.View
       style={[
         styles.floatingContainer,
         {
-          bottom: bottomInset,
+          bottom: 0, paddingBottom: bottomInset, backgroundColor: barColor,
           transform: [{ translateY: translateYAnim }],
         },
       ]}
@@ -350,7 +265,7 @@ export default function FloatingTabBar({
           {
             backgroundColor: barColor,
             borderColor: barBorderColor,
-            ...barShadow,
+
           },
         ]}
       >
@@ -404,8 +319,22 @@ export default function FloatingTabBar({
           })}
         </View>
 
-        {/* Center spacing spacer for FAB */}
-        <View style={styles.centerPlaceholder} />
+        {centerRoute && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('scan.action')}
+            onPress={() => {
+              const event = navigation.emit({ type: 'tabPress', target: centerRoute.key, canPreventDefault: true });
+              if (!event.defaultPrevented) navigation.navigate(centerRoute.name, centerRoute.params);
+            }}
+            style={styles.scanTab}
+          >
+            <View style={[styles.scanIcon, { backgroundColor: colors.primary }]}>
+              <Ionicons name="scan" size={21} color={isDark ? '#171717' : '#FFFFFF'} />
+            </View>
+            <Text style={[styles.tabLabel, { color: colors.textPrimary }]}>{t('scan.action')}</Text>
+          </Pressable>
+        )}
 
         {/* Right tabs (Progress, Profile) */}
         <View style={styles.tabGroup}>
@@ -458,25 +387,6 @@ export default function FloatingTabBar({
         </View>
       </View>
 
-      {/* Elevated center action button */}
-      {centerRoute && (
-        <CenterActionButton
-          primaryColor={colors.primary}
-          barColor={barColor}
-          barBorderColor={barBorderColor}
-          onPress={() => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: centerRoute.key,
-              canPreventDefault: true,
-            });
-
-            if (!event.defaultPrevented) {
-              navigation.navigate(centerRoute.name, centerRoute.params);
-            }
-          }}
-        />
-      )}
     </Animated.View>
   );
 }
@@ -484,8 +394,8 @@ export default function FloatingTabBar({
 const styles = StyleSheet.create({
   floatingContainer: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 0,
+    right: 0,
     zIndex: 99,
     alignItems: 'center',
   },
@@ -495,9 +405,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     width: '100%',
     height: 66,
-    borderRadius: 33,
-    paddingHorizontal: 12,
-    borderWidth: 1,
+    paddingHorizontal: 4,
+    borderTopWidth: 1,
     // backgroundColor / borderColor / shadow are themed inline
   },
   tabGroup: {
@@ -506,9 +415,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
   },
-  centerPlaceholder: {
-    width: 62,
-  },
+  scanTab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  scanIcon: { width: 40, height: 29, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   tabButton: {
     flex: 1,
     alignItems: 'center',
@@ -535,35 +443,5 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 1.5,
     marginTop: 2,
-  },
-  centerButtonWrapper: {
-    position: 'absolute',
-    top: -18,
-    alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 101,
-  },
-  notchCradle: {
-    position: 'absolute',
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    top: -3,
-    // backgroundColor / borderColor matched to bar inline to hide seam
-    borderWidth: 1,
-  },
-  centerFab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    // borderColor = barColor inline (creates clean cutout ring)
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 8,
   },
 });

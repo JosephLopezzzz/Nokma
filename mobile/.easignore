@@ -1,5 +1,8 @@
 .agents/
 .claude/
 .gemini/
+.env
+.env.*
 android/
 ios/
+!modules/nokma-label/android/

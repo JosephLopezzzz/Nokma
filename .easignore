@@ -5,3 +5,4 @@ mobile/android/
 mobile/ios/
 android/
 ios/
+!mobile/modules/nokma-label/android/

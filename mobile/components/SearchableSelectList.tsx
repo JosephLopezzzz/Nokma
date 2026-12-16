@@ -3,7 +3,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, Platform } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import type { SelectItem, SelectGroup } from '../services/coachMessageService';
 import { useLanguage } from '../context/LanguageContext';
-import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
+import { onboardingSelection, Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import AnimatedPressable from './AnimatedPressable';
 
 interface SearchableSelectListProps {
@@ -254,17 +254,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   groupBadge: {
-    backgroundColor: Colors.primaryGlow,
+    backgroundColor: onboardingSelection.fill,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#F5C6B1',
+    borderColor: onboardingSelection.border,
   },
   groupBadgeText: {
     fontSize: 10,
     fontWeight: FontWeight.bold,
-    color: Colors.primary,
+    color: onboardingSelection.ink,
   },
   row: {
     flexDirection: 'row',
@@ -279,8 +279,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   rowActive: {
-    backgroundColor: '#FFF4EE',
-    borderColor: '#F5C6B1',
+    backgroundColor: onboardingSelection.fill,
+    borderColor: onboardingSelection.border,
   },
   checkbox: {
     width: 22,
@@ -293,8 +293,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   checkboxActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+    borderColor: onboardingSelection.ink,
+    backgroundColor: onboardingSelection.ink,
   },
   rowText: {
     fontSize: FontSize.sm + 0.5,
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   rowTextActive: {
-    color: Colors.primary,
+    color: onboardingSelection.ink,
     fontWeight: FontWeight.bold,
   },
   otherInputWrapper: {

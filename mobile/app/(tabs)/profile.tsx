@@ -183,9 +183,9 @@ export default function ProfileScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.md }]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Avatar / header */}
+      <Text style={styles.screenTitle}>{t('profile.yourProfile')}</Text>
       <View style={styles.avatarSection}>
-        <AnimatedPressable style={styles.avatarWrapper} onPress={handlePickImage} scaleTo={0.93}>
+        <AnimatedPressable style={styles.avatarWrapper} accessibilityRole="button" accessibilityLabel={t('profile.editPhoto')} onPress={handlePickImage} scaleTo={0.93}>
           {user.avatar_uri ? (
             <Image
               source={{ uri: user.avatar_uri }}
@@ -196,7 +196,7 @@ export default function ProfileScreen() {
             <View style={[styles.avatarImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgElevated }]}>
                <Ionicons 
                  name="person" 
-                 size={150} 
+                 size={44}
                  color={colors.primary} 
                />
             </View>
@@ -204,18 +204,19 @@ export default function ProfileScreen() {
           {/* Camera badge */}
           <View style={styles.cameraBadge}>
             <Ionicons name="camera" size={14} color={colors.textInverse} />
-            <Text style={{ fontSize: 10, color: colors.textInverse, fontWeight: 'bold' }}>Edit</Text>
           </View>
         </AnimatedPressable>
-        <Text style={styles.userName}>{user.full_name ?? t('profile.defaultName')}</Text>
-        <View style={[styles.goalBadge, { backgroundColor: colors.primaryGlow, borderColor: colors.primary }]}>
-          <Text style={styles.goalBadgeText}>
-            {user.goal === 'lose'
-              ? t('profile.goalLose')
-              : user.goal === 'gain'
-                ? t('profile.goalGain')
-                : t('profile.goalMaintain')}
-          </Text>
+        <View style={styles.identityCopy}>
+          <Text style={styles.userName}>{user.full_name ?? t('profile.defaultName')}</Text>
+          <View style={[styles.goalBadge, { backgroundColor: colors.primaryGlow, borderColor: colors.primary }]}>
+            <Text style={styles.goalBadgeText}>
+              {user.goal === 'lose'
+                ? t('profile.goalLose')
+                : user.goal === 'gain'
+                  ? t('profile.goalGain')
+                  : t('profile.goalMaintain')}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -520,21 +521,22 @@ export default function ProfileScreen() {
 const getStyles = (colors: ThemeColors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: 110 },
-  avatarSection: { alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.lg },
+  screenTitle: { color: colors.textPrimary, fontSize: 28, fontWeight: '800' },
+  identityCopy: { flex: 1, gap: 6, alignItems: 'flex-start' },
+  avatarSection: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, backgroundColor: colors.bgElevated, borderRadius: Radius.lg },
   avatarWrapper: {
-    width: 140, height: 140,
+    width: 64, height: 64,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1, shadowRadius: 10, elevation: 4,
   },
-  avatarImage: { width: 140, height: 140, borderRadius: 70, backgroundColor: colors.bgElevated },
+  avatarImage: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.bgElevated },
   cameraBadge: {
     position: 'absolute',
     bottom: 0,
     right: 0,
     backgroundColor: colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    padding: 4,
     borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',

@@ -241,3 +241,5 @@ export const FOOD_TYPES = [
   'fish', 'tilapia', 'bangus', 'shrimp', 'squid',
   'egg', 'tofu', 'rice',
 ] as const;
+
+export const onboardingSelection = { fill: '#DCEDE1', border: '#80A594', ink: '#205C49' } as const;

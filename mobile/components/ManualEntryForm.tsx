@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
   View, Text, StyleSheet, TextInput,
   Pressable, ScrollView, Switch,
@@ -101,6 +102,7 @@ export default function ManualEntryForm({ onSubmit, accentFg, accentBg, accentBo
   const [foodType,      setFoodType]      = useState('chicken');
   const [cookingMethod, setCookingMethod] = useState('raw');
   const [grams,         setGrams]         = useState('100');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [hasBones,      setHasBones]      = useState(false);
   const [boneWeight,    setBoneWeight]    = useState('');
   const [showMacros,    setShowMacros]    = useState(false);
@@ -203,65 +205,75 @@ export default function ManualEntryForm({ onSubmit, accentFg, accentBg, accentBo
         })}
       </View>
 
-      <View style={styles.bonesContainer}>
-        <View style={styles.bonesRow}>
-          <View>
-            <Text style={styles.sectionLabel}>{t('form.hasBones')}</Text>
-            <Text style={styles.bonesHint}>{t('form.bonesHint')}</Text>
-          </View>
-          <Switch
-            value={hasBones}
-            onValueChange={setHasBones}
-            trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={colors.textPrimary}
-          />
-        </View>
-        {hasBones && (
-          <View style={styles.boneWeightInputRow}>
-            <Text style={styles.boneWeightLabel}>{t('form.boneWeight')}</Text>
-            <TextInput
-              style={styles.boneInput}
-              keyboardType="decimal-pad"
-              placeholder={t('ph.exampleBones')}
-              placeholderTextColor={colors.textMuted}
-              value={boneWeight}
-              onChangeText={setBoneWeight}
-            />
-          </View>
-        )}
-      </View>
-
-      <View style={styles.macrosToggleRow}>
-        <Text style={styles.sectionLabel}>{t('form.manualMacros')}</Text>
-        <Switch
-          value={showMacros}
-          onValueChange={setShowMacros}
-          trackColor={{ false: colors.border, true: colors.accent }}
-          thumbColor={colors.textPrimary}
-        />
-      </View>
-
-      {showMacros && (
-        <View style={styles.manualMacrosGrid}>
-          {[
-            { key: 'cal', label: t('macro.calories'), color: colors.calories },
-            { key: 'p',   label: t('macro.protein'),  color: colors.protein },
-            { key: 'c',   label: t('macro.carbs'),    color: colors.carbs },
-            { key: 'f',   label: t('macro.fat'),      color: colors.fat },
-          ].map((m) => (
-            <View key={m.key} style={[styles.macroInputBox, { borderLeftWidth: 3, borderLeftColor: m.color }]}>
-              <Text style={[styles.macroInputLabel, { color: m.color }]}>{m.label}</Text>
-              <TextInput
-                style={styles.macroInput}
-                keyboardType="decimal-pad"
-                placeholder="0"
-                placeholderTextColor={colors.textMuted}
-                value={(macros as any)[m.key]}
-                onChangeText={(v) => setMacros({ ...macros, [m.key]: v })}
+      <Pressable style={styles.detailsButton} accessibilityRole="button"
+        accessibilityState={{ expanded: detailsOpen }} onPress={() => setDetailsOpen(open => !open)}>
+        <Ionicons name="options-outline" size={20} color={colors.textSecondary} />
+        <Text style={[styles.sectionLabel, { flex: 1 }]}>{t('form.optionalDetails')}</Text>
+        <Ionicons name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+      </Pressable>
+      {detailsOpen && (
+        <>
+          <View style={styles.bonesContainer}>
+            <View style={styles.bonesRow}>
+              <View>
+                <Text style={styles.sectionLabel}>{t('form.hasBones')}</Text>
+                <Text style={styles.bonesHint}>{t('form.bonesHint')}</Text>
+              </View>
+              <Switch
+                value={hasBones}
+                onValueChange={setHasBones}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor={colors.textPrimary}
               />
             </View>
-          ))}
-        </View>
+            {hasBones && (
+              <View style={styles.boneWeightInputRow}>
+                <Text style={styles.boneWeightLabel}>{t('form.boneWeight')}</Text>
+                <TextInput
+                  style={styles.boneInput}
+                  keyboardType="decimal-pad"
+                  placeholder={t('ph.exampleBones')}
+                  placeholderTextColor={colors.textMuted}
+                  value={boneWeight}
+                  onChangeText={setBoneWeight}
+                />
+              </View>
+            )}
+          </View>
+
+          <View style={styles.macrosToggleRow}>
+            <Text style={styles.sectionLabel}>{t('form.manualMacros')}</Text>
+            <Switch
+              value={showMacros}
+              onValueChange={setShowMacros}
+              trackColor={{ false: colors.border, true: colors.accent }}
+              thumbColor={colors.textPrimary}
+            />
+          </View>
+
+          {showMacros && (
+            <View style={styles.manualMacrosGrid}>
+              {[
+                { key: 'cal', label: t('macro.calories'), color: colors.calories },
+                { key: 'p',   label: t('macro.protein'),  color: colors.protein },
+                { key: 'c',   label: t('macro.carbs'),    color: colors.carbs },
+                { key: 'f',   label: t('macro.fat'),      color: colors.fat },
+              ].map((m) => (
+                <View key={m.key} style={[styles.macroInputBox, { borderLeftWidth: 3, borderLeftColor: m.color }]}>
+                  <Text style={[styles.macroInputLabel, { color: m.color }]}>{m.label}</Text>
+                  <TextInput
+                    style={styles.macroInput}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    placeholderTextColor={colors.textMuted}
+                    value={(macros as any)[m.key]}
+                    onChangeText={(v) => setMacros({ ...macros, [m.key]: v })}
+                  />
+                </View>
+              ))}
+            </View>
+          )}
+        </>
       )}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -334,6 +346,7 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: FontSize.sm,
     color: colors.textSecondary,
   },
+  detailsButton: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginVertical: 6 },
   bonesContainer: {
     backgroundColor: colors.bgElevated,
     padding: Spacing.md,

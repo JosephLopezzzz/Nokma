@@ -1022,18 +1022,19 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}>
       <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
-      <View style={[styles.chatContainer, { paddingBottom: insets.bottom }]}>
+      <View style={[styles.chatContainer, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {/* Simple Header View */}
         <View style={styles.header}>
+          <Image source={require('../assets/mascot/chatbot-dashboard.png')} style={{ width: 48, height: 48 }} resizeMode="contain" />
           <View style={styles.headerInfo}>
-            <Text style={styles.coachTitle}>Nokma 🐔</Text>
+            <Text style={styles.coachTitle}>Nokma</Text>
             <View style={styles.statusBubble}>
               <View style={[styles.statusDot, { backgroundColor: mascotState === 'worry' ? colors.error : mascotState === 'sleeppp' ? colors.textMuted : colors.success }]} />
               <Text style={styles.statusText}>{t(mascotStatusKey)}</Text>
             </View>
           </View>
           <AnimatedPressable onPress={handleClose} style={styles.closeBtn} scaleTo={0.9}>
-            <Ionicons name="close-circle" size={32} color={colors.border} />
+            <Ionicons name="close" size={24} color={colors.textSecondary} />
           </AnimatedPressable>
         </View>
       
@@ -1118,10 +1119,7 @@ const getStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   chatContainer: {
     backgroundColor: colors.bg,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     flex: 1,
-    marginTop: '25%',
     overflow: 'hidden',
   },
   header: {
